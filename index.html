@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CNN Convolution Interactive Animation</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .grid-cell {
+            transition: all 0.4s ease-in-out;
+        }
+        .highlight-patch {
+            border: 3px solid #3b82f6 !important;
+            background-color: #dbeafe !important;
+            transform: scale(1.05);
+            z-index: 10;
+        }
+        .highlight-filter {
+            border: 3px solid #10b981 !important;
+            background-color: #d1fae5 !important;
+        }
+        .highlight-result {
+            border: 3px solid #8b5cf6 !important;
+            background-color: #ede9fe !important;
+            transform: scale(1.1);
+        }
+        .filled-result {
+            background-color: #e2e8f0;
+            color: #0f172a;
+        }
+        .color-mode {
+            color: transparent;
+        }
+        .color-mode[data-val="0"] { background-color: #f8fafc !important; }
+        .color-mode[data-val="1"] { background-color: #334155 !important; }
+        .editable-cell:hover { opacity: 0.8; cursor: pointer; border-color: #3b82f6; }
+        .highlight-max-patch {
+            border: 3px solid #f59e0b !important;
+            z-index: 10;
+        }
+        .highlight-max-result {
+            border: 3px solid #f59e0b !important;
+            color: #b45309 !important;
+            font-weight: 900;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans min-h-screen flex flex-col items-center py-10 px-4">
+
+    <div class="max-w-6xl w-full bg-white rounded-2xl shadow-xl overflow-hidden">
+        <!-- Header -->
+        <div class="bg-blue-600 p-6 text-white">
+            <h1 class="text-3xl font-bold mb-2">How AI Extracts Features</h1>
+            <p class="text-blue-100 text-lg">The Four-Step Convolution Process</p>
+        </div>
+
+        <!-- Main Content -->
+        <div class="p-8">
+            <!-- Step Indicators -->
+            <div class="flex justify-between mb-8 relative">
+                <div class="absolute top-1/2 left-0 w-full h-1 bg-gray-200 -z-10 -translate-y-1/2 rounded"></div>
+                <div id="progress-bar" class="absolute top-1/2 left-0 h-1 bg-blue-500 -z-10 -translate-y-1/2 rounded transition-all duration-500" style="width: 0%;"></div>
+                
+                <div class="step-indicator flex flex-col items-center opacity-50 transition-opacity duration-300" id="indicator-1">
+                    <div class="w-10 h-10 rounded-full bg-white border-4 border-gray-300 flex items-center justify-center font-bold text-gray-500 mb-2 transition-colors">1</div>
+                    <span class="text-sm font-semibold text-center w-24">Numerical Representation</span>
+                </div>
+                <div class="step-indicator flex flex-col items-center opacity-50 transition-opacity duration-300" id="indicator-2">
+                    <div class="w-10 h-10 rounded-full bg-white border-4 border-gray-300 flex items-center justify-center font-bold text-gray-500 mb-2 transition-colors">2</div>
+                    <span class="text-sm font-semibold text-center w-24">Image Patching</span>
+                </div>
+                <div class="step-indicator flex flex-col items-center opacity-50 transition-opacity duration-300" id="indicator-3">
+                    <div class="w-10 h-10 rounded-full bg-white border-4 border-gray-300 flex items-center justify-center font-bold text-gray-500 mb-2 transition-colors">3</div>
+                    <span class="text-sm font-semibold text-center w-24">Calculation</span>
+                </div>
+                <div class="step-indicator flex flex-col items-center opacity-50 transition-opacity duration-300" id="indicator-4">
+                    <div class="w-10 h-10 rounded-full bg-white border-4 border-gray-300 flex items-center justify-center font-bold text-gray-500 mb-2 transition-colors">4</div>
+                    <span class="text-sm font-semibold text-center w-24">Feature Mapping</span>
+                </div>
+            </div>
+
+            <!-- Description Box -->
+            <div class="bg-blue-50 border-l-4 border-blue-500 p-4 mb-8 rounded-r-lg min-h-[100px] flex items-center">
+                <p id="step-description" class="text-lg text-blue-900">
+                    Welcome! Let's see how a Convolutional Neural Network (CNN) finds features in an image. Click "Start Process" to begin.
+                </p>
+            </div>
+
+            <!-- View Toggle -->
+            <div class="flex justify-center mb-6">
+                <div class="flex items-center space-x-3 bg-white px-5 py-2 rounded-full shadow-sm border border-gray-200">
+                    <span class="text-sm font-bold text-blue-600" id="label-image">Image View</span>
+                    <button id="view-toggle-btn" class="relative inline-flex h-6 w-11 items-center rounded-full bg-gray-300 transition-colors focus:outline-none">
+                        <span id="view-toggle-knob" class="inline-block h-4 w-4 translate-x-1 rounded-full bg-white transition-transform"></span>
+                    </button>
+                    <span class="text-sm font-bold text-gray-400" id="label-numbers">Number View</span>
+                </div>
+            </div>
+
+            <!-- Grids Area -->
+            <div class="flex flex-col md:flex-row justify-center items-center gap-8 md:gap-16 mb-12">
+                
+                <!-- Original Image -->
+                <div class="flex flex-col items-center">
+                    <h3 class="text-lg font-semibold mb-3">Original Image (5x5)</h3>
+                    <div id="image-grid" class="grid grid-cols-5 gap-1 bg-gray-200 p-2 rounded-lg">
+                        <!-- Filled by JS -->
+                    </div>
+                    <p class="text-xs text-blue-500 mt-2 font-semibold">Click pixels to edit</p>
+                </div>
+
+                <!-- Mathematical Operator -->
+                <div class="text-4xl font-bold text-gray-400 opacity-0 transition-opacity duration-500" id="operator-icon">
+                    ⊗
+                </div>
+
+                <!-- Filter -->
+                <div class="flex flex-col items-center">
+                    <h3 class="text-lg font-semibold mb-3">Filter (3x3)</h3>
+                    <div id="filter-grid" class="grid grid-cols-3 gap-1 bg-gray-200 p-2 rounded-lg">
+                        <!-- Filled by JS -->
+                    </div>
+                    <p id="filter-hint" class="text-xs text-blue-500 mt-2 font-semibold">Click pixels to edit</p>
+                </div>
+
+                <!-- Equals Sign -->
+                <div class="text-4xl font-bold text-gray-400 opacity-0 transition-opacity duration-500" id="equals-icon">
+                    =
+                </div>
+
+                <!-- Feature Map -->
+                <div class="flex flex-col items-center">
+                    <h3 class="text-lg font-semibold mb-3 text-purple-600">Feature Map (3x3)</h3>
+                    <div id="result-grid" class="grid grid-cols-3 gap-1 bg-purple-100 p-2 rounded-lg border-2 border-purple-200">
+                        <!-- Filled by JS -->
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Calculation Output Area -->
+            <div id="calculation-area" class="bg-gray-800 text-green-400 font-mono p-4 rounded-lg mb-8 opacity-0 transition-opacity duration-500 min-h-[120px] flex flex-col justify-center">
+                <div class="text-sm text-gray-400 mb-2">Convolution Calculation:</div>
+                <div id="calc-formula" class="text-base tracking-wider break-words leading-relaxed text-center"></div>
+                <div id="calc-result" class="text-2xl font-bold text-white mt-3 text-center"></div>
+            </div>
+
+            <!-- Controls -->
+            <div class="flex justify-center gap-4">
+                <button id="reset-btn" class="px-6 py-3 bg-gray-200 text-gray-700 font-semibold rounded-lg hover:bg-gray-300 transition-colors flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                    Reset
+                </button>
+                <button id="next-btn" class="px-8 py-3 bg-blue-600 text-white font-bold rounded-lg shadow-lg hover:bg-blue-700 hover:shadow-xl transition-all flex items-center gap-2">
+                    Start Process
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Data Structures
+        const imageData = [
+            [0, 0, 0, 0, 0],
+            [1, 1, 1, 1, 1],
+            [0, 0, 0, 0, 0],
+            [0, 1, 0, 1, 0],
+            [0, 0, 0, 0, 0]
+        ];
+
+        const filterData = [
+            [0, 0, 0],
+            [1, 1, 1],
+            [0, 0, 0]
+        ];
+
+        let resultData = [
+            [null, null, null],
+            [null, null, null],
+            [null, null, null]
+        ];
+
+        // State Machine
+        let currentState = 0;
+        let currentRow = 0;
+        let currentCol = 0;
+        let autoPlayInterval = null;
+        let isNumberView = false;
+
+        // DOM Elements
+        const imageGrid = document.getElementById('image-grid');
+        const filterGrid = document.getElementById('filter-grid');
+        const resultGrid = document.getElementById('result-grid');
+        const descText = document.getElementById('step-description');
+        const nextBtn = document.getElementById('next-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const calcArea = document.getElementById('calculation-area');
+        const calcFormula = document.getElementById('calc-formula');
+        const calcResult = document.getElementById('calc-result');
+        const viewToggleBtn = document.getElementById('view-toggle-btn');
+        const viewToggleKnob = document.getElementById('view-toggle-knob');
+        const labelImage = document.getElementById('label-image');
+        const labelNumbers = document.getElementById('label-numbers');
+
+        function setViewMode(showNumbers) {
+            isNumberView = showNumbers;
+            if (isNumberView) {
+                viewToggleBtn.classList.replace('bg-gray-300', 'bg-blue-600');
+                viewToggleKnob.classList.replace('translate-x-1', 'translate-x-6');
+                labelNumbers.classList.replace('text-gray-400', 'text-blue-600');
+                labelImage.classList.replace('text-blue-600', 'text-gray-400');
+                document.querySelectorAll('.grid-cell').forEach(el => {
+                    if (el.parentElement.id === 'image-grid' || el.parentElement.id === 'filter-grid') {
+                        el.classList.remove('color-mode');
+                    }
+                });
+            } else {
+                viewToggleBtn.classList.replace('bg-blue-600', 'bg-gray-300');
+                viewToggleKnob.classList.replace('translate-x-6', 'translate-x-1');
+                labelImage.classList.replace('text-gray-400', 'text-blue-600');
+                labelNumbers.classList.replace('text-blue-600', 'text-gray-400');
+                document.querySelectorAll('.grid-cell').forEach(el => {
+                    if (el.parentElement.id === 'image-grid' || el.parentElement.id === 'filter-grid') {
+                        el.classList.add('color-mode');
+                    }
+                });
+            }
+        }
+
+        viewToggleBtn.onclick = () => setViewMode(!isNumberView);
+
+        // Initialization
+        function initGrids() {
+            // Clear grids
+            imageGrid.innerHTML = '';
+            filterGrid.innerHTML = '';
+            resultGrid.innerHTML = '';
+
+            // Generate Image Grid (5x5)
+            for (let r = 0; r < 5; r++) {
+                for (let c = 0; c < 5; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = `grid-cell w-10 h-10 sm:w-12 sm:h-12 border border-gray-300 flex items-center justify-center font-bold text-lg bg-white editable-cell ${isNumberView ? '' : 'color-mode'}`;
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+                    cell.dataset.val = imageData[r][c];
+                    cell.innerText = imageData[r][c];
+                    cell.onclick = () => togglePixel('image', r, c, cell);
+                    imageGrid.appendChild(cell);
+                }
+            }
+
+            // Generate Filter Grid (3x3)
+            for (let r = 0; r < 3; r++) {
+                for (let c = 0; c < 3; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = `grid-cell w-10 h-10 sm:w-12 sm:h-12 border border-gray-300 flex items-center justify-center font-bold text-lg bg-white editable-cell ${isNumberView ? '' : 'color-mode'}`;
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+                    cell.dataset.val = filterData[r][c];
+                    cell.innerText = filterData[r][c];
+                    cell.onclick = () => togglePixel('filter', r, c, cell);
+                    filterGrid.appendChild(cell);
+                }
+            }
+
+            // Generate Result Grid (3x3)
+            for (let r = 0; r < 3; r++) {
+                for (let c = 0; c < 3; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = `grid-cell w-10 h-10 sm:w-12 sm:h-12 border border-purple-200 flex items-center justify-center font-bold text-lg bg-white`;
+                    cell.id = `res-${r}-${c}`;
+                    resultGrid.appendChild(cell);
+                }
+            }
+        }
+
+        function togglePixel(type, r, c, cell) {
+            if (currentState !== 0) return; // Only allow editing before process starts
+
+            let newVal;
+            if (type === 'image') {
+                newVal = imageData[r][c] === 0 ? 1 : 0;
+                imageData[r][c] = newVal;
+            } else {
+                newVal = filterData[r][c] === 0 ? 1 : 0;
+                filterData[r][c] = newVal;
+                document.getElementById('filter-hint').innerText = "(Custom Filter)";
+                document.getElementById('filter-hint').classList.remove('text-blue-500', 'font-semibold');
+                document.getElementById('filter-hint').classList.add('text-gray-500');
+            }
+            
+            cell.dataset.val = newVal;
+            cell.innerText = newVal;
+        }
+
+        // Helper to update progress UI
+        function updateProgress(step) {
+            document.getElementById('progress-bar').style.width = `${(step - 1) * 33.33}%`;
+            
+            for (let i = 1; i <= 4; i++) {
+                const indicator = document.getElementById(`indicator-${i}`);
+                const circle = indicator.querySelector('div');
+                
+                if (i <= step) {
+                    indicator.classList.remove('opacity-50');
+                    indicator.classList.add('opacity-100');
+                    circle.classList.remove('border-gray-300', 'text-gray-500');
+                    circle.classList.add('border-blue-500', 'bg-blue-500', 'text-white');
+                } else {
+                    indicator.classList.add('opacity-50');
+                    indicator.classList.remove('opacity-100');
+                    circle.classList.add('border-gray-300', 'text-gray-500');
+                    circle.classList.remove('border-blue-500', 'bg-blue-500', 'text-white');
+                }
+            }
+        }
+
+        function clearHighlights() {
+            document.querySelectorAll('.grid-cell').forEach(el => {
+                el.classList.remove('highlight-patch', 'highlight-filter', 'highlight-result', 'highlight-max-patch', 'highlight-max-result');
+            });
+        }
+
+        // Logic Steps
+        function executeStep() {
+            if (currentState === 0) {
+                // Lock the grids once the process starts
+                document.querySelectorAll('.editable-cell').forEach(el => {
+                    el.classList.remove('editable-cell');
+                    el.style.cursor = 'default';
+                });
+            }
+
+            currentState++;
+
+            switch (currentState) {
+                case 1:
+                    // Step 1: Numerical Representation
+                    descText.innerHTML = "<strong>Step 1: Numerical Representation.</strong><br>Images and filters aren't colors to a computer; they are converted into numerical arrays (e.g., '0' for white backgrounds, '1' for features/black).";
+                    updateProgress(1);
+                    setViewMode(true);
+                    document.getElementById('operator-icon').style.opacity = '1';
+                    nextBtn.innerHTML = 'Next: Image Patching <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
+                    break;
+
+                case 2:
+                    // Step 2: Image Patching
+                    descText.innerHTML = "<strong>Step 2: Image Patching.</strong><br>The CNN divides the image into small patches that perfectly match the size of our filter (3x3). We start at the top left.";
+                    updateProgress(2);
+                    
+                    // Highlight top-left 3x3
+                    for (let r = 0; r < 3; r++) {
+                        for (let c = 0; c < 3; c++) {
+                            let cell = imageGrid.children[r * 5 + c];
+                            cell.classList.add('highlight-patch');
+                            
+                            let fCell = filterGrid.children[r * 3 + c];
+                            fCell.classList.add('highlight-filter');
+                        }
+                    }
+                    nextBtn.innerHTML = 'Next: Calculation <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
+                    break;
+
+                case 3:
+                    // Step 3: Calculation
+                    descText.innerHTML = "<strong>Step 3: Calculation.</strong><br>Each pixel in the image patch is multiplied by the corresponding number in the filter. The results are summed up. High values mean the feature was found!";
+                    updateProgress(3);
+                    
+                    calcArea.style.opacity = '1';
+                    
+                    let formula = [];
+                    let sum = 0;
+                    for (let r = 0; r < 3; r++) {
+                        for (let c = 0; c < 3; c++) {
+                            let imgVal = imageData[r][c];
+                            let filVal = filterData[r][c];
+                            sum += (imgVal * filVal);
+                            formula.push(`(${imgVal}×${filVal})`);
+                        }
+                    }
+                    
+                    calcFormula.innerHTML = formula.join(" + ");
+                    calcResult.innerHTML = `Result = ${sum}`;
+                    
+                    nextBtn.innerHTML = 'Next: Feature Mapping <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
+                    break;
+
+                case 4:
+                    // Step 4: Feature Mapping
+                    descText.innerHTML = "<strong>Step 4: Feature Mapping.</strong><br>The final sum is placed into a new matrix called the Feature Map. This map records how strongly the specific feature (defined by your filter) matches this part of the image.";
+                    updateProgress(4);
+                    document.getElementById('equals-icon').style.opacity = '1';
+                    
+                    let resCell = document.getElementById('res-0-0');
+                    resCell.classList.add('highlight-result');
+                    
+                    // The sum from previous step
+                    let finalSum = 0;
+                    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) finalSum += imageData[r][c] * filterData[r][c];
+                    
+                    resCell.innerText = finalSum;
+                    resCell.classList.add('filled-result');
+
+                    nextBtn.innerHTML = 'Auto-complete Mapping <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"/><path d="m17 5-5-3-5 3"/><path d="m19 19-7 3-7-3"/></svg>';
+                    break;
+
+                case 5:
+                    // Start Autoplay for the rest of the matrix
+                    descText.innerHTML = "<strong>Sliding the Window...</strong><br>The filter 'slides' across the rest of the image, repeating Steps 2-4 until the Feature Map is completely filled.";
+                    nextBtn.disabled = true;
+                    nextBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                    
+                    clearHighlights();
+                    calcArea.style.opacity = '0';
+                    setTimeout(() => {
+                        currentRow = 0;
+                        currentCol = 1; // start from next cell
+                        runAutoConvolution();
+                    }, 500);
+                    break;
+            }
+        }
+
+        function runAutoConvolution() {
+            if (currentRow > 2) {
+                // Done
+                let maxVal = -Infinity;
+                let maxPositions = [];
+                
+                // Find Max
+                for (let r = 0; r < 3; r++) {
+                    for (let c = 0; c < 3; c++) {
+                        let cell = document.getElementById(`res-${r}-${c}`);
+                        let val = parseInt(cell.innerText);
+                        if (!isNaN(val)) {
+                            if (val > maxVal) {
+                                maxVal = val;
+                                maxPositions = [[r, c]];
+                            } else if (val === maxVal) {
+                                maxPositions.push([r, c]);
+                            }
+                        }
+                    }
+                }
+
+                // Highlight Max
+                maxPositions.forEach(pos => {
+                    let [r, c] = pos;
+                    document.getElementById(`res-${r}-${c}`).classList.add('highlight-max-result');
+                    
+                    for (let i = 0; i < 3; i++) {
+                        for (let j = 0; j < 3; j++) {
+                            let imgIdx = (r + i) * 5 + (c + j);
+                            imageGrid.children[imgIdx].classList.add('highlight-max-patch');
+                        }
+                    }
+                });
+                
+                descText.innerHTML = `<strong>Complete!</strong><br>The Feature Map is full. Notice the highest number (<strong>${maxVal}</strong>)? The <span class="text-amber-500 font-bold">golden highlighted areas</span> on the original image show exactly where the filter's pattern most strongly matches!`;
+                nextBtn.disabled = false;
+                nextBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                nextBtn.innerHTML = 'Process Finished <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+                nextBtn.onclick = null; // Remove listener
+                calcArea.style.opacity = '0';
+                return;
+            }
+
+            clearHighlights();
+            calcArea.style.opacity = '1';
+
+            // Highlight Image Patch & Filter
+            let sum = 0;
+            let formula = [];
+            for (let r = 0; r < 3; r++) {
+                for (let c = 0; c < 3; c++) {
+                    let imgIdx = (currentRow + r) * 5 + (currentCol + c);
+                    let cell = imageGrid.children[imgIdx];
+                    cell.classList.add('highlight-patch');
+                    
+                    let fCell = filterGrid.children[r * 3 + c];
+                    fCell.classList.add('highlight-filter');
+
+                    let imgVal = imageData[currentRow + r][currentCol + c];
+                    let filVal = filterData[r][c];
+                    sum += (imgVal * filVal);
+                    formula.push(`(${imgVal}×${filVal})`);
+                }
+            }
+
+            // Update Math
+            calcFormula.innerHTML = formula.join(" + ");
+            calcResult.innerHTML = `Result = ${sum}`;
+
+            // Map Result
+            let resCell = document.getElementById(`res-${currentRow}-${currentCol}`);
+            resCell.classList.add('highlight-result');
+            resCell.innerText = sum;
+            resCell.classList.add('filled-result');
+
+            // Move to next cell
+            currentCol++;
+            if (currentCol > 2) {
+                currentCol = 0;
+                currentRow++;
+            }
+
+            autoPlayInterval = setTimeout(runAutoConvolution, 1200);
+        }
+
+        function resetAll() {
+            clearTimeout(autoPlayInterval);
+            currentState = 0;
+            currentRow = 0;
+            currentCol = 0;
+            
+            document.getElementById('operator-icon').style.opacity = '0';
+            document.getElementById('equals-icon').style.opacity = '0';
+            calcArea.style.opacity = '0';
+            
+            // Restore hint text for the filter
+            let hint = document.getElementById('filter-hint');
+            if (hint) {
+                hint.innerText = "Click pixels to edit";
+                hint.className = "text-xs text-blue-500 mt-2 font-semibold";
+            }
+            
+            descText.innerHTML = "Welcome! Let's see how a Convolutional Neural Network (CNN) finds features in an image. Click 'Start Process' to begin.";
+            
+            nextBtn.innerHTML = 'Start Process <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
+            nextBtn.disabled = false;
+            nextBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            nextBtn.onclick = executeStep;
+
+            updateProgress(0);
+            setViewMode(false); // Reset to Image View
+            initGrids();
+        }
+
+        // Event Listeners
+        nextBtn.onclick = executeStep;
+        resetBtn.onclick = resetAll;
+
+        // Start
+        initGrids();
+
+    </script>
+</body>
+</html>
